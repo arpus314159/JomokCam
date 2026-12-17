@@ -1,8 +1,3 @@
-/*
- * SPDX-FileCopyrightText: The LineageOS Project
- * SPDX-License-Identifier: Apache-2.0
- */
-
 package org.lineageos.aperture.ui.views
 
 import android.content.Context
@@ -14,11 +9,9 @@ import android.view.OrientationEventListener
 import android.view.OrientationEventListener.ORIENTATION_UNKNOWN
 import android.view.View
 import org.lineageos.aperture.R
-import kotlin.math.PI
-import kotlin.math.cos
+import org.lineageos.aperture.RustCore
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 class LevelerView(context: Context, attributeSet: AttributeSet?) : View(context, attributeSet) {
     private var currentOrientation = ORIENTATION_UNKNOWN
@@ -70,12 +63,15 @@ class LevelerView(context: Context, attributeSet: AttributeSet?) : View(context,
         super.onDraw(canvas)
 
         currentOrientation.takeUnless { it == ORIENTATION_UNKNOWN }?.let {
-            val isLevel = isLevel(it)
-            drawBase(canvas, isLevel, isLandscape(it))
+            val length = (min(width, height) * RELATIVE_LINE_LENGTH).roundToInt().toFloat()
+            val metrics = RustCore.safeLevelerMetrics(it, length)
+            val isLevel = metrics[0] == 1f
+            val isLandscape = metrics[1] == 1f
+
+            drawBase(canvas, isLevel, isLandscape)
 
             if (!isLevel) {
-                val radians = -((it.toFloat() / 180F) * PI.toFloat())
-                drawLevelLine(canvas, radians)
+                drawLevelLine(canvas, metrics[2], metrics[3])
             }
         }
     }
@@ -108,33 +104,20 @@ class LevelerView(context: Context, attributeSet: AttributeSet?) : View(context,
         )
     }
 
-    private fun drawLevelLine(canvas: Canvas, radians: Float) {
-        val length = (min(width, height) * RELATIVE_LINE_LENGTH).roundToInt()
-
+    private fun drawLevelLine(canvas: Canvas, wOffset: Float, hOffset: Float) {
         val wCenter = width / 2
         val hCenter = height / 2
-        val wOffset = cos(radians) * length
-        val hOffset = sin(radians) * length
 
-        val wStart = wCenter - wOffset
-        val hStart = hCenter - hOffset
-        val wEnd = wCenter + wOffset
-        val hEnd = hCenter + hOffset
-
-        canvas.drawLine(wStart, hStart, wEnd, hEnd, defaultLevelPaint)
-    }
-
-    private fun isLevel(currentOrientation: Int): Boolean {
-        val o = currentOrientation % 90
-        return o < LEVEL_ZONE || (90 - o) < LEVEL_ZONE
-    }
-
-    private fun isLandscape(currentOrientation: Int): Boolean {
-        return currentOrientation in 45..134 || currentOrientation in 225..314
+        canvas.drawLine(
+            wCenter - wOffset,
+            hCenter - hOffset,
+            wCenter + wOffset,
+            hCenter + hOffset,
+            defaultLevelPaint
+        )
     }
 
     companion object {
-        private const val LEVEL_ZONE = 2
         private const val RELATIVE_LINE_LENGTH = 0.15
         private const val RELATIVE_BASE_LENGTH_X = 0.15
         private const val RELATIVE_BASE_LENGTH_Y = 0.01

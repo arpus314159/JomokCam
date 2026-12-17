@@ -366,6 +366,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val sample = byteArrayOf(10, 50, 100)
+        val stats = RustCore.safeLuminanceStats(sample)
+        val hist = RustCore.safeHistogram(sample)
+        val level = RustCore.safeLeveler(0.5f, 9.8f, 0.2f, 0f)
+        val exif = RustCore.safeExifTransform(6)
+        Log.d("RustCore", "stats=${stats.contentToString()} hist10=${hist[10]} level=${level.contentToString()} exif=${exif.contentToString()}")
+
         // Enable edge-to-edge
         enableEdgeToEdge()
 
